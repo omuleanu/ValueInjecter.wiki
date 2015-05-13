@@ -1,5 +1,6 @@
 DateTime to String
 
+``` ruby
     public class DateToStrInjection : LoopInjection
     {
         protected override bool MatchTypes(Type source, Type target)
@@ -13,9 +14,11 @@ DateTime to String
             tp.SetValue(target, val.ToShortDateString());
         }
     }
+```
 
 handling enums
 
+``` ruby
     public class IntToEnum : PropertyInjection
     {
         protected override void Execute(PropertyInfo sp, object source, object target)
@@ -45,9 +48,11 @@ handling enums
             }
         }
     }
+```
 
 handling nullables
 
+``` ruby
     public class NullablesToNormal : PropertyInjection
     {
         protected override void Execute(PropertyInfo sp, object source, object target)
@@ -82,9 +87,11 @@ handling nullables
             }
         }
     }
+```
 
-from ICollection<Entity> to int[], Entity can be any Subclass of Entity ( used in ProDinner )
-   
+from `ICollection<Entity> to int[]`, `Entity` can be any `Subclass` of `Entity` ( used in ProDinner )
+
+``` ruby   
     public class EntitiesToInts : LoopInjection
     {
         protected override bool MatchTypes(Type src, Type trg)
@@ -104,9 +111,49 @@ from ICollection<Entity> to int[], Entity can be any Subclass of Entity ( used i
             }
         }
     }
+```
+
+IDataReader to object
+
+``` ruby
+    public class ReaderInjection : KnownSourceInjection<IDataReader>
+    {
+        protected override void Inject(IDataReader source, object target)
+        {
+            for (var i = 0; i < source.FieldCount; i++)
+            {
+                var trgProp = target.GetType().GetProperty(source.GetName(i), BindingFlags.IgnoreCase | BindingFlags.Public | BindingFlags.Instance);
+                if (trgProp == null) continue;
+
+                var value = source.GetValue(i);
+                if (value == DBNull.Value) continue;
+
+                trgProp.SetValue(target, value);
+            }
+        }
+    }
+```
+string to textbox (windows forms), textbox name is "txt" + PropName
+``` ruby
+    public class StringToTextBox : KnownTargetInjection<Form>
+    {
+        protected override void Inject(object source, ref Form form)
+        {
+            var sourceProps = source.GetType().GetProperties();
+            foreach (var sourceProp in sourceProps)
+            {
+                var textBox = form.Controls["txt" + sourceProp.Name] as TextBox;
+                if (textBox == null) continue;
+
+                textBox.Text = (string)sourceProp.GetValue(source);
+            }
+        }
+    }
+```
 
 used in testing to check that 2 objects matching properties have the same values
 
+``` ruby
     public class AreEqual : LoopInjection
     {
         protected override void SetValue(object source, object target, PropertyInfo sp, PropertyInfo tp)
@@ -114,3 +161,4 @@ used in testing to check that 2 objects matching properties have the same values
             Assert.AreEqual(sp.GetValue(source), tp.GetValue(target));
         }
     }
+```
