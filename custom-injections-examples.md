@@ -19,72 +19,47 @@ DateTime to String
 handling enums
 
 ``` ruby
-    public class IntToEnum : PropertyInjection
+    public class IntToEnum : LoopInjection
     {
-        protected override void Execute(PropertyInfo sp, object source, object target)
+        protected override bool MatchTypes(Type source, Type target)
         {
-            if (sp.PropertyType == typeof(int) && IsNotIgnored(sp.Name))
-            {
-                var targetProp = target.GetType().GetProperty(sp.Name);
-                if (targetProp != null && targetProp.PropertyType.IsSubclassOf(typeof(Enum)))
-                {
-                    targetProp.SetValue(target, sp.GetValue(source));
-                }
-            }
+            return source == typeof(int) && target.IsSubclassOf(typeof(Enum));
         }
     }
 
-    public class EnumToInt : PropertyInjection
+    public class EnumToInt : LoopInjection
     {
-        protected override void Execute(PropertyInfo sp, object source, object target)
+        protected override bool MatchTypes(Type source, Type target)
         {
-            if (sp.PropertyType.IsSubclassOf(typeof(Enum)) && IsNotIgnored(sp.Name))
-            {
-                var targetProp = target.GetType().GetProperty(sp.Name);
-                if (targetProp != null && targetProp.PropertyType == typeof(int))
-                {
-                    targetProp.SetValue(target, sp.GetValue(source));
-                }
-            }
+            return source.IsSubclassOf(typeof(Enum)) && target == typeof(int);
         }
-    }
-```
+    }```
 
 handling nullables
 
 ``` ruby
-    public class NullablesToNormal : PropertyInjection
+    public class NullablesToNormal : LoopInjection
     {
-        protected override void Execute(PropertyInfo sp, object source, object target)
+        protected override bool MatchTypes(Type source, Type target)
         {
-            var tp = target.GetType().GetProperty(sp.Name);
-            if (tp != null && IsNotIgnored(sp.Name) && Nullable.GetUnderlyingType(sp.PropertyType) == tp.PropertyType)
+            return Nullable.GetUnderlyingType(source) == target;
+        }
+
+        protected override void SetValue(object source, object target, PropertyInfo sp, PropertyInfo tp)
+        {
+            var val = sp.GetValue(source);
+            if (val != null)
             {
-                var val = sp.GetValue(source);
-                if (val != null)
-                    tp.SetValue(target, val);
+                tp.SetValue(target, val);
             }
         }
     }
 
-    public class NormalToNullables : PropertyInjection
+    public class NormalToNullables : LoopInjection
     {
-        protected override void Execute(PropertyInfo sp, object source, object target)
+        protected override bool MatchTypes(Type source, Type target)
         {
-            var tp = target.GetType().GetProperty(sp.Name);
-            if (tp != null && IsNotIgnored(sp.Name) && sp.PropertyType == Nullable.GetUnderlyingType(tp.PropertyType))
-            {
-                var val = sp.GetValue(source);
-
-                //ignore int = 0 and DateTime = to 1/01/0001
-                if (sp.PropertyType == typeof(int) && (int)val == default(int) ||
-                    sp.PropertyType == typeof(DateTime) && (DateTime)val == default(DateTime))
-                {
-                    return;
-                }
-
-                tp.SetValue(target, val);
-            }
+            return source == Nullable.GetUnderlyingType(target);
         }
     }
 ```
